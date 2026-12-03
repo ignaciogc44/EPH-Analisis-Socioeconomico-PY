@@ -109,3 +109,10 @@ button:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2p
 [data-testid="stMarkdownContainer"]:has(.eph-unit),
 [data-testid="stMarkdownContainer"]:has(.eph-table-label),
 [data-testid="stMarkdownContainer"]:has(.eph-footer){margin-bottom:0!important}
+
+/* Selección directa de deciles, con ajuste a pantallas pequeñas. */
+.st-key-segment_deciles [role="toolbar"]{gap:5px;flex-wrap:wrap;overflow:visible}
+.st-key-segment_deciles button{min-width:40px;min-height:34px;padding:5px 8px;border-radius:6px!important;font-variant-numeric:tabular-nums}
+.st-key-segment_deciles button[aria-pressed="true"]{background:var(--ink)!important;color:white!important;border-color:var(--ink)!important}
+
+@media(max-width:760px){.st-key-segment_deciles [role="toolbar"]{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}.st-key-segment_deciles button{width:100%;min-width:0}}

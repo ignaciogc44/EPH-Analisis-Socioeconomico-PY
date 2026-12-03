@@ -86,10 +86,13 @@ def render(persons, households, ref, period, regions, cities, sexes):
     first, second = st.columns([1.1, 1.5], gap='small')
     with first:
         basis = st.segmented_control(
-            'Cortes de ingreso', ['Cada aglomerado', '31 aglomerados'],
+            'Deciles de ingreso', ['Cada aglomerado', '31 aglomerados'],
             default='Cada aglomerado', required=True, key='segment_basis',
+            format_func=lambda value: 'Del aglomerado' if value == 'Cada aglomerado' else 'Nacionales',
             help='Deciles por personas. Los cortes locales se calculan por separado para cada ciudad.',
         )
+        if basis == '31 aglomerados':
+            st.caption('Referencia del conjunto de los 31 aglomerados relevados por la EPH.')
     with second:
         if cities:
             chosen_cities = list(cities)
@@ -105,9 +108,10 @@ def render(persons, households, ref, period, regions, cities, sexes):
             chosen_cities = st.multiselect('Aglomerados', options, key='segment_cities')
     controls, units = st.columns([1.6, 1], gap='small')
     with controls:
-        deciles = st.multiselect(
-            'Deciles incluidos', list(range(1, 11)), default=list(range(1, 11)),
-            format_func=lambda value: f'D{value}', key='segment_deciles',
+        deciles = st.pills(
+            'Deciles incluidos', list(range(1, 11)), selection_mode='multi',
+            default=list(range(1, 11)), format_func=lambda value: f'D{value}',
+            key='segment_deciles', width='stretch',
         )
     with units:
         currency = st.segmented_control(
