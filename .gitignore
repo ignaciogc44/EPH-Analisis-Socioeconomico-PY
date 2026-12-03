@@ -12,6 +12,7 @@
 !/editorial.css
 !/exploracion_eph.py
 !/sync_sources.py
+!/segmentation.py
 
 !/.streamlit/
 /.streamlit/*

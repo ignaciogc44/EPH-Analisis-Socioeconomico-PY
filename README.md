@@ -38,6 +38,12 @@ Abrir `http://127.0.0.1:8501`. En Linux/macOS, usar `.venv/bin/python` en lugar 
 
 Para explorar los gráficos y las tablas por celdas, abrir `exploracion_eph.py` en un entorno con soporte para celdas de Python. Seleccionar el intérprete de `.venv` y ejecutar las celdas de preparación, filtros y análisis.
 
+## Segmentación por ingresos
+
+En **Ingresos → Segmentación por ingresos** se pueden seleccionar aglomerados y deciles de personas ordenadas por ingreso per cápita familiar. La referencia puede ser cada aglomerado por separado o el conjunto de los 31 aglomerados. Se muestran los límites de ingreso, el IPCF medio, las personas y los hogares estimados del segmento y su proporción dentro de la población con ingresos conocidos.
+
+Los cortes se recalculan para cada trimestre sobre personas con IPCF conocido y PONDIH positivo, incluyendo ingresos iguales a cero. Los empates se mantienen juntos. Los deciles de esta vista son cálculos propios por personas y difieren de los deciles de hogares del gráfico de distribución. El filtro de sexo se aplica después de establecer los cortes. Los hogares se cuentan una sola vez entre los que tienen personas seleccionadas. Los ingresos se muestran por defecto a precios de junio de 2026, con opción nominal, y la selección se puede descargar como CSV.
+
 ## Datos y método
 
 Los microdatos se descargan directamente de [INDEC](https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos-1); no se incluyen en GitHub y no requieren una clave de API. `data/reference.json` contiene las referencias territoriales, la clasificación de actividades y los factores de precios de esta instantánea.

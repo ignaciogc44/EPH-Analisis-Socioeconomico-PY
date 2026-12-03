@@ -8,6 +8,7 @@ import streamlit as st
 import metrics as m
 from formatting import display_table, export_table, spanish
 from ui import icon, metric_cards, CHART_ICONS
+import segmentation
 
 st.set_page_config(page_title='EPH | Análisis socioeconómico',page_icon='📊',layout='wide')
 st.markdown('<style>'+Path(__file__).with_name('editorial.css').read_text(encoding='utf-8')+'</style>',unsafe_allow_html=True)
@@ -22,7 +23,7 @@ SECTIONS = ['Panorama','Condiciones de vida','Trabajo','Ingresos']
 VIEWS = {
  'Condiciones de vida': {'Vivienda y servicios':PAGES[0], 'Educación':PAGES[1]},
  'Trabajo': {'Participación y evolución':PAGES[2], 'Composición del empleo':PAGES[3], 'Sectores de actividad':PAGES[4]},
- 'Ingresos': {'Distribución y brechas':PAGES[5], 'Evolución por sector':PAGES[6]},
+ 'Ingresos': {'Distribución y brechas':PAGES[5], 'Evolución por sector':PAGES[6], 'Segmentación por ingresos':'Segmentación por ingresos'},
 }
 price_base = ref['price_base']
 periods = sorted(p.Periodo.unique())
@@ -36,6 +37,8 @@ st.markdown(
 
 def reset_filters():
     for k in ['regions','cities','sexes']: st.session_state[k]=[]
+    for k in ['segment_cities','segment_deciles','segment_basis','segment_currency']:
+        st.session_state.pop(k,None)
 
 def prune_cities():
     valid=set(m.select(p,regions=st.session_state.get('regions',[])).Aglomerado)
@@ -91,6 +94,10 @@ if page==PAGES[0] and unit=='Hogares' and sexes:
     st.caption('El filtro de sexo no se aplica a hogares.')
 if page==PAGES[6] and not sectors:
     st.info('Seleccioná al menos un sector para comparar.');st.stop()
+
+if view_name == 'Segmentación por ingresos':
+    segmentation.render(p,h,ref,period,regions,cities,sexes)
+    st.stop()
 
 values = charts.card_values(view_name,pt,ht,ref,period)
 comparisons = {}
