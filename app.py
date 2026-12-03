@@ -15,7 +15,7 @@ st.markdown('<style>'+Path(__file__).with_name('editorial.css').read_text(encodi
 PAGES=['Vivienda y servicios','Educación','Mercado de trabajo','Composición del mercado laboral','Empleo por sector de actividad','Ingresos y distribución','Evolución del ingreso laboral']
 @st.cache_data(show_spinner='Cargando bases oficiales de la EPH…')
 def data(source_version): return m.load_data()
-try: p,h,ref=data((m.ROOT/'data/reference.json').stat().st_mtime_ns)
+try: p,h,ref=data(((m.ROOT/'data/reference.json').stat().st_mtime_ns, tuple(m.PCOLS)))
 except Exception as e:
     st.error('No se pudieron cargar los datos. Verificá que estén disponibles las bases oficiales y sus referencias.');st.stop()
 

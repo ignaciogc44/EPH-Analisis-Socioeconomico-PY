@@ -10,40 +10,33 @@ from ui import metric_cards
 
 
 def classify(persons, households, period, local):
-    """Calcula cortes sobre la población con IPCF conocido, antes de filtrar."""
+    """Usa los deciles oficiales de IPCF de personas, antes de los filtros."""
     people = m.select(persons, period)
     homes = m.select(households, period)
     people = people.merge(
         homes[m.KEYS + ['IPCF']], on=m.KEYS, how='left', validate='many_to_one'
     )
-    valid = people.IPCF.notna() & people.IPCF.ge(0) & people.PONDIH.gt(0)
+    field = 'P_ADECCF' if local else 'P_DECCF'
+    valid = (
+        people.IPCF.notna() & people.IPCF.ge(0)
+        & people.PONDIH.gt(0) & people[field].between(1, 10)
+    )
     people = people.loc[valid].copy()
     people['Referencia'] = people.Aglomerado if local else '31 aglomerados'
-    people['Decil'] = 0
-    boundaries = []
-    for reference, group in people.groupby('Referencia', observed=True):
-        income_weights = group.groupby('IPCF', sort=True).PONDIH.sum()
-        cumulative = income_weights.cumsum().to_numpy()
-        targets = np.arange(1, 10) * cumulative[-1] / 10
-        cuts = income_weights.index.to_numpy()[np.searchsorted(cumulative, targets)]
-        # Los empates quedan juntos, en el intervalo cerrado por la derecha.
-        people.loc[group.index, 'Decil'] = np.searchsorted(cuts, group.IPCF, side='left') + 1
-        for decile in range(1, 11):
-            boundaries.append({
-                'Referencia': reference,
-                'Decil': decile,
-                'Desde': 0.0 if decile == 1 else float(cuts[decile-2]),
-                'Hasta': float(cuts[decile-1]) if decile < 10 else np.nan,
-            })
-    return people, pd.DataFrame(boundaries, columns=['Referencia', 'Decil', 'Desde', 'Hasta'])
+    people['Decil'] = people[field].astype(int)
+    boundaries = (
+        people.groupby(['Referencia', 'Decil'], observed=True).IPCF
+        .agg(Desde='min', Hasta='max').reset_index()
+    )
+    return people, boundaries
 
 
 def aggregate(people, households, boundaries, cities, sexes):
     """Cuenta personas y hogares únicos, manteniendo los cortes de referencia."""
     selected = m.select(people, cities=cities, sexes=sexes)
-    household_keys = selected[m.KEYS + ['Aglomerado', 'Decil']].drop_duplicates(m.KEYS)
+    household_keys = selected[m.KEYS + ['Aglomerado', 'Decil']].drop_duplicates(m.KEYS + ['Decil'])
     homes = household_keys.merge(
-        households[m.KEYS + ['PONDIH']], on=m.KEYS, validate='one_to_one'
+        households[m.KEYS + ['PONDIH']], on=m.KEYS, validate='many_to_one'
     )
     groups = ['Aglomerado', 'Decil']
     counts = selected.groupby(groups, observed=True).PONDIH.sum().rename('Personas')
@@ -68,12 +61,10 @@ def aggregate(people, households, boundaries, cities, sexes):
     return result.reset_index().rename(columns={'min': 'Mínimo observado', 'max': 'Máximo observado'})
 
 
-def interval(lower, upper, decile):
-    if pd.isna(upper):
-        return 'Más de $ ' + spanish(lower)
-    if decile == 1:
-        return '$ 0 a $ ' + spanish(upper)
-    return 'Más de $ ' + spanish(lower) + ' hasta $ ' + spanish(upper)
+def interval(lower, upper):
+    if pd.isna(lower) or pd.isna(upper):
+        return 'Sin datos'
+    return '$ ' + spanish(lower) + ' a $ ' + spanish(upper)
 
 
 def render(persons, households, ref, period, regions, cities, sexes):
@@ -89,7 +80,7 @@ def render(persons, households, ref, period, regions, cities, sexes):
             'Deciles de ingreso', ['Cada aglomerado', '31 aglomerados'],
             default='Cada aglomerado', required=True, key='segment_basis',
             format_func=lambda value: 'Del aglomerado' if value == 'Cada aglomerado' else 'Nacionales',
-            help='Deciles por personas. Los cortes locales se calculan por separado para cada ciudad.',
+            help='Deciles oficiales de IPCF de personas del INDEC. Cada aglomerado conserva su clasificación.',
         )
         if basis == '31 aglomerados':
             st.caption('Referencia del conjunto de los 31 aglomerados relevados por la EPH.')
@@ -136,7 +127,12 @@ def render(persons, households, ref, period, regions, cities, sexes):
         rows[col] = rows[col] / price_factor
     chosen = rows.loc[rows.Decil.isin(deciles)]
     population = chosen.Personas.sum()
-    households_count = chosen.Hogares.sum()
+    segment_people = m.select(people, cities=chosen_cities, sexes=sexes)
+    segment_people = segment_people.loc[segment_people.Decil.isin(deciles)]
+    unique_homes = segment_people[m.KEYS].drop_duplicates().merge(
+        households[m.KEYS + ['PONDIH']], on=m.KEYS, validate='one_to_one'
+    )
+    households_count = unique_homes.PONDIH.sum()
     average = (
         (chosen['Ingreso medio'].fillna(0) * chosen.Personas).sum() / population
         if population > 0 else np.nan
@@ -180,8 +176,8 @@ def render(persons, households, ref, period, regions, cities, sexes):
     fig.for_each_annotation(lambda a: a.update(text=a.text.split('=')[-1]))
     st.plotly_chart(fig, width='stretch', config={'displayModeBar': False})
     display = chosen.copy()
-    display['Tramo de IPCF'] = [interval(lo, hi, decile) for lo, hi, decile in zip(display.Desde, display.Hasta, display.Decil)]
-    table = display[['Aglomerado', 'Decil', 'Tramo de IPCF', 'Ingreso medio', 'Personas', 'Hogares', 'Porcentaje']]
+    display['Rango observado de IPCF'] = [interval(lo, hi) for lo, hi in zip(display.Desde, display.Hasta)]
+    table = display[['Aglomerado', 'Decil', 'Rango observado de IPCF', 'Ingreso medio', 'Personas', 'Hogares', 'Porcentaje']]
     table = table.rename(columns={'Ingreso medio': 'IPCF medio', 'Porcentaje': '% de personas del aglomerado'})
     styled = table.style.format({
         'IPCF medio': lambda value: '$ ' + spanish(value) if pd.notna(value) else 'Sin datos',
@@ -190,8 +186,15 @@ def render(persons, households, ref, period, regions, cities, sexes):
     })
     st.dataframe(styled, hide_index=True, width='stretch', row_height=31)
     export = chosen.assign(
-        Periodo=period, Referencia=basis, Unidad=price_unit,
+        Periodo=period,
+        Referencia='P_ADECCF' if basis == 'Cada aglomerado' else 'P_DECCF',
+        Unidad=price_unit, Regla_hogares='Hogares con personas del decil; no sumar entre deciles',
+        Hogares_unicos_segmento=households_count,
         Sexo=', '.join(sexes) if sexes else 'Total',
+    )
+    st.caption(
+        'Rangos observados, con posibles límites compartidos entre deciles. '
+        'Un hogar puede tener integrantes en varios deciles. El total del segmento cuenta cada hogar una sola vez.'
     )
     st.download_button(
         'Descargar segmento CSV', export.to_csv(index=False, sep=';', decimal=',').encode('utf-8-sig'),
@@ -199,21 +202,33 @@ def render(persons, households, ref, period, regions, cities, sexes):
     )
     with st.expander('Cómo se calculan los segmentos'):
         st.write(
-            'Deciles propios calculados sobre personas ordenadas por ingreso per cápita familiar (IPCF), '
-            'con ponderación PONDIH. La referencia general es el conjunto de los 31 aglomerados de la EPH. '
-            'Cada referencia se calcula antes de los filtros de sexo y deciles. '
-            'Se incluyen ingresos conocidos, también los iguales a cero. Se excluyen ingresos sin respuesta '
-            'o con ponderador no positivo. Las proporciones se refieren a esta población con ingresos conocidos.'
+            'Se usan las clasificaciones oficiales del INDEC para el IPCF de las personas: '
+            'P_DECCF para el total de los 31 aglomerados y P_ADECCF para cada aglomerado. '
+            'Las personas se expanden con PONDIH, que corrige la no respuesta de ingresos. '
+            'Se incluyen ingresos iguales a cero dentro de los deciles oficiales. '
+            'La selección de sexo y deciles se aplica después de identificar la clasificación.'
         )
         st.write(
-            'Los límites superiores son inclusivos y los inferiores, exclusivos, salvo el cero inicial. '
-            'Los ingresos iguales quedan en el mismo decil, por lo que las proporciones locales pueden diferir '
-            'del 10 % y algunos tramos pueden quedar vacíos. El último decil no tiene límite superior. '
-            'Los cortes se calculan en pesos nominales y se convierten con el mismo factor IPC del tablero.'
+            'Se muestran mínimos y máximos observados en la población de referencia de cada decil, '
+            'antes de los filtros. Los deciles oficiales pueden compartir un ingreso en sus límites. '
+            'La pertenencia se determina por el código oficial, no únicamente por un intervalo monetario. '
+            'El promedio de ingreso se pondera entre las personas seleccionadas.'
         )
         st.write(
-            'Las personas y los hogares se expanden por separado con PONDIH. Los hogares se cuentan una sola vez. '
-            'La selección de ciudades conserva los cortes propios de cada aglomerado. '
-            'Son estimaciones de población dentro de los aglomerados relevados. '
-            'Las aperturas pequeñas tienen mayor incertidumbre muestral.'
+            'Cada fila cuenta hogares con al menos una persona en ese decil. '
+            'Las filas de hogares no se suman entre deciles porque pueden compartir integrantes del mismo hogar. '
+            'El total del segmento deduplica los hogares de la unión seleccionada y los expande con PONDIH.'
+        )
+        st.write(
+            'Pesos constantes: elaboración propia con IPC nacional promedio de los tres meses de referencia '
+            'con rezago de un mes, expresado a precios de ' + ref['price_base'] + '. '
+            'Por ejemplo, 2T 2026 usa marzo, abril y mayo. Es una aproximación trimestral. '
+            'Para comparar evolución conviene elegir el mismo trimestre de cada año por la captación del aguinaldo. '
+            'Las aperturas pequeñas tienen mayor incertidumbre muestral. La población corresponde a los aglomerados relevados.'
+        )
+        st.markdown(
+            '[Diseño de registros y ponderadores · INDEC]'
+            '(https://www.indec.gob.ar/ftp/cuadros/menusuperior/eph/EPH_registro_3T2025.pdf#page=33) · '
+            '[Distribución del ingreso 2T 2026 · cuadro 1]'
+            '(https://www.indec.gob.ar/uploads/informesdeprensa/ingresos2trim26B36ABAB2C6.pdf#page=5)'
         )
