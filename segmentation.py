@@ -153,16 +153,21 @@ def render(persons, households, ref, period, regions, cities, sexes):
             'Ingresos mensuales', ['Constantes', 'Nominales'],
             default='Constantes', required=True, key='segment_currency',
         )
-    lower, upper = st.columns(2, gap='small')
-    with lower:
-        age_min = st.number_input('Edad desde', min_value=0, max_value=120, value=18, step=1, key='segment_age_min')
-    with upper:
-        age_max = st.number_input('Edad hasta', min_value=0, max_value=120, value=35, step=1, key='segment_age_max')
-    st.caption('Edad cumplida · extremos incluidos. El filtro de sexo está disponible en Filtros.')
-    if age_min > age_max:
-        st.info('La edad inicial debe ser menor o igual a la final.')
-        return
-    ages = (age_min, age_max)
+    filter_age = st.toggle('Filtrar por edad', value=False, key='segment_filter_age')
+    age_min, age_max = None, None
+    ages = None
+    if filter_age:
+        lower, upper = st.columns(2, gap='small')
+        with lower:
+            age_min = st.number_input('Edad desde', min_value=0, max_value=120, value=18, step=1, key='segment_age_min')
+        with upper:
+            age_max = st.number_input('Edad hasta', min_value=0, max_value=120, value=35, step=1, key='segment_age_max')
+        st.caption('Edad cumplida · extremos incluidos.')
+        if age_min > age_max:
+            st.info('La edad inicial debe ser menor o igual a la final.')
+            return
+        ages = (age_min, age_max)
+    age_label = f'personas de {age_min} a {age_max} años' if filter_age else 'todas las edades'
     price_factor = ref['deflators'].get(period) if currency == 'Constantes' else 1.0
     if price_factor is None or price_factor <= 0:
         st.info('No hay IPC de referencia para expresar este período en pesos constantes.')
@@ -184,7 +189,8 @@ def render(persons, households, ref, period, regions, cities, sexes):
     segment_people = m.select(people, cities=chosen_cities, sexes=sexes)
     segment_people = segment_people.loc[segment_people.Decil.isin(deciles)]
     income_segment = segment_people.copy()
-    segment_people = segment_people.loc[segment_people.CH06.between(*ages)]
+    if ages is not None:
+        segment_people = segment_people.loc[segment_people.CH06.between(*ages)]
     unique_homes, composition = household_profile(persons, households, segment_people)
     households_count = unique_homes.PONDIH.sum()
     average = (
@@ -200,7 +206,7 @@ def render(persons, households, ref, period, regions, cities, sexes):
     ]
     st.markdown(metric_cards(cards, ref['price_base']), unsafe_allow_html=True)
     st.caption(
-        ', '.join(chosen_cities) + f' · personas de {age_min} a {age_max} años · '
+        ', '.join(chosen_cities) + f' · {age_label} · '
         'hogares con al menos una persona del público seleccionado.'
     )
     if sexes:
@@ -212,7 +218,8 @@ def render(persons, households, ref, period, regions, cities, sexes):
         age_data.CH06, [-1, 17, 24, 35, 44, 59, 120],
         labels=['0–17', '18–24', '25–35', '36–44', '45–59', '60 o más'],
     ).astype('object').fillna('Sin información')
-    age_data['Rango'] = age_data.CH06.between(*ages).map({True: 'Dentro del rango', False: 'Fuera del rango'})
+    in_range = age_data.CH06.between(*ages) if ages is not None else pd.Series(True, index=age_data.index)
+    age_data['Rango'] = in_range.map({True: 'Dentro del rango', False: 'Fuera del rango'})
     age_rows = age_data.groupby(['Edad', 'Rango'], sort=False, observed=True).PONDIH.sum().rename('Personas').reset_index()
     age_order = ['0–17', '18–24', '25–35', '36–44', '45–59', '60 o más', 'Sin información']
     age_rows['orden'] = age_rows.Edad.map({name: i for i, name in enumerate(age_order)})
@@ -227,7 +234,8 @@ def render(persons, households, ref, period, regions, cities, sexes):
     with age_panel:
         st.markdown('**Perfil por edad de los deciles seleccionados**')
         st.plotly_chart(profile_chart(age_rows, 'Edad', 'Rango'), width='stretch', config={'displayModeBar': False})
-        st.caption('Naranja: edades incluidas en el público. Gris: resto del segmento de ingresos.')
+        if filter_age:
+            st.caption('Naranja: edades incluidas en el público. Gris: resto del segmento de ingresos.')
     with labor_panel:
         st.markdown('**Situación laboral del público objetivo**')
         st.plotly_chart(profile_chart(labor, 'Estado'), width='stretch', config={'displayModeBar': False})
@@ -285,7 +293,7 @@ def render(persons, households, ref, period, regions, cities, sexes):
         Unidad=price_unit, Regla_hogares='Hogares con personas del decil; no sumar entre deciles',
         Hogares_unicos_segmento=households_count,
         Sexo=', '.join(sexes) if sexes else 'Total',
-        Edad_desde=age_min, Edad_hasta=age_max,
+        Filtro_edad=filter_age, Edad_desde=age_min, Edad_hasta=age_max,
         Ingreso_total_familiar_medio_segmento=family_income,
     )
     st.caption(

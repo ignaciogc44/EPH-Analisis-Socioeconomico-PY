@@ -37,7 +37,7 @@ st.markdown(
 
 def reset_filters():
     for k in ['regions','cities','sexes']: st.session_state[k]=[]
-    for k in ['segment_cities','segment_deciles','segment_basis','segment_currency','segment_age_min','segment_age_max']:
+    for k in ['segment_cities','segment_deciles','segment_basis','segment_currency','segment_age_min','segment_age_max','segment_filter_age']:
         st.session_state.pop(k,None)
 
 def prune_cities():
