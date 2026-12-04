@@ -12,7 +12,7 @@ INACTIVITY = {1:'Jubilado/pensionado',2:'Rentista',3:'Estudiante',4:'Tareas del 
 DWELLING = {1:'Casa',2:'Departamento',3:'Pieza en inquilinato',4:'Pieza en pensión/hotel',5:'Local no destinado a vivienda',6:'Otro tipo de vivienda'}
 TENURE = {1:'Propietario de vivienda y terreno',2:'Propietario de vivienda',3:'Inquilino',4:'Ocupante',5:'Ocupante',6:'Ocupante',7:'Ocupante',8:'En sucesión',9:'Otros'}
 PCOLS = KEYS + ['COMPONENTE','PONDERA','PONDIIO','PONDII','PONDIH','ESTADO','CAT_OCUP','CAT_INAC','PP07H','P21','P47T','CH06','CH09','NIVEL_ED','CH04','AGLOMERADO','REGION','PP04B_COD','P_DECCF','P_ADECCF']
-HCOLS = KEYS + ['PONDERA','PONDIH','IPCF','DECCFR','AGLOMERADO','REGION','IV1','IV3','IV4','IV5','IV7','IV11','II7','II8']
+HCOLS = KEYS + ['PONDERA','PONDIH','ITF','IPCF','DECCFR','AGLOMERADO','REGION','IV1','IV3','IV4','IV5','IV7','IV11','II7','II8']
 
 def read_microdata(path, cols):
     d = pd.read_csv(path, sep=';', encoding='latin1', usecols=lambda c:c in cols, low_memory=False)

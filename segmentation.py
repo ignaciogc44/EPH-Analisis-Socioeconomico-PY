@@ -31,9 +31,11 @@ def classify(persons, households, period, local):
     return people, boundaries
 
 
-def aggregate(people, households, boundaries, cities, sexes):
+def aggregate(people, households, boundaries, cities, sexes, ages=None):
     """Cuenta personas y hogares únicos, manteniendo los cortes de referencia."""
     selected = m.select(people, cities=cities, sexes=sexes)
+    if ages is not None:
+        selected = selected.loc[selected.CH06.between(*ages)]
     household_keys = selected[m.KEYS + ['Aglomerado', 'Decil']].drop_duplicates(m.KEYS + ['Decil'])
     homes = household_keys.merge(
         households[m.KEYS + ['PONDIH']], on=m.KEYS, validate='many_to_one'
@@ -67,8 +69,50 @@ def interval(lower, upper):
     return '$ ' + spanish(lower) + ' a $ ' + spanish(upper)
 
 
+def household_profile(persons, households, segment_people):
+    """Describe hogares únicos usando todos sus integrantes del mismo período."""
+    keys = segment_people[m.KEYS].drop_duplicates()
+    homes = keys.merge(households, on=m.KEYS, validate='one_to_one')
+    members = keys.merge(persons[m.KEYS + ['CH06']], on=m.KEYS, validate='one_to_many')
+    flags = members[m.KEYS].copy()
+    flags['Niños de 0 a 12 años'] = members.CH06.between(0, 12)
+    flags['Adolescentes de 13 a 17 años'] = members.CH06.between(13, 17)
+    flags['Adultos de 65 años o más'] = members.CH06.between(65, 120)
+    presence = flags.groupby(m.KEYS, observed=True).any().reset_index()
+    homes = homes.merge(presence, on=m.KEYS, validate='one_to_one')
+    total = homes.PONDIH.sum()
+    rows = []
+    for label in ['Niños de 0 a 12 años', 'Adolescentes de 13 a 17 años', 'Adultos de 65 años o más']:
+        amount = homes.loc[homes[label], 'PONDIH'].sum()
+        rows.append({'Integrantes del hogar': label, 'Hogares': amount,
+                     'Porcentaje': 100 * amount / total if total else np.nan})
+    return homes, pd.DataFrame(rows)
+
+
+def profile_chart(rows, category, color=None):
+    fig = px.bar(
+        rows, x='Personas', y=category, orientation='h',
+        text=rows.Personas.map(spanish), color=color,
+        color_discrete_map={'Dentro del rango': '#F34B18', 'Fuera del rango': '#BDC4CB'},
+        color_discrete_sequence=['#F34B18'], template='plotly_white',
+        custom_data=['Personas'],
+    )
+    fig.update_traces(
+        textposition='outside', cliponaxis=False,
+        hovertemplate='%{y}<br>Personas: %{customdata[0]:,.0f}<extra></extra>',
+    )
+    fig.update_layout(
+        height=285, font=dict(family='Arial', color='#181E26'), separators=',.',
+        margin=dict(l=0, r=65, t=5, b=20), showlegend=False,
+        xaxis_title=None, yaxis_title=None,
+        yaxis=dict(autorange='reversed', categoryorder='array', categoryarray=list(rows[category])),
+    )
+    fig.update_xaxes(rangemode='tozero')
+    return fig
+
+
 def render(persons, households, ref, period, regions, cities, sexes):
-    st.subheader('Segmentación por ingresos')
+    st.subheader('Segmentación por ingresos y edad')
     scope = m.select(persons, period, regions)
     options = sorted(scope.Aglomerado.unique())
     if not options:
@@ -109,6 +153,16 @@ def render(persons, households, ref, period, regions, cities, sexes):
             'Ingresos mensuales', ['Constantes', 'Nominales'],
             default='Constantes', required=True, key='segment_currency',
         )
+    lower, upper = st.columns(2, gap='small')
+    with lower:
+        age_min = st.number_input('Edad desde', min_value=0, max_value=120, value=18, step=1, key='segment_age_min')
+    with upper:
+        age_max = st.number_input('Edad hasta', min_value=0, max_value=120, value=35, step=1, key='segment_age_max')
+    st.caption('Edad cumplida · extremos incluidos. El filtro de sexo está disponible en Filtros.')
+    if age_min > age_max:
+        st.info('La edad inicial debe ser menor o igual a la final.')
+        return
+    ages = (age_min, age_max)
     price_factor = ref['deflators'].get(period) if currency == 'Constantes' else 1.0
     if price_factor is None or price_factor <= 0:
         st.info('No hay IPC de referencia para expresar este período en pesos constantes.')
@@ -119,7 +173,7 @@ def render(persons, households, ref, period, regions, cities, sexes):
         st.info('Seleccioná al menos un aglomerado.')
         return
     people, boundaries = classify(persons, households, period, basis == 'Cada aglomerado')
-    rows = aggregate(people, households, boundaries, chosen_cities, sexes)
+    rows = aggregate(people, households, boundaries, chosen_cities, sexes, ages)
     if rows.empty:
         st.info('No hay ingresos conocidos en la población de referencia.')
         return
@@ -129,26 +183,66 @@ def render(persons, households, ref, period, regions, cities, sexes):
     population = chosen.Personas.sum()
     segment_people = m.select(people, cities=chosen_cities, sexes=sexes)
     segment_people = segment_people.loc[segment_people.Decil.isin(deciles)]
-    unique_homes = segment_people[m.KEYS].drop_duplicates().merge(
-        households[m.KEYS + ['PONDIH']], on=m.KEYS, validate='one_to_one'
-    )
+    income_segment = segment_people.copy()
+    segment_people = segment_people.loc[segment_people.CH06.between(*ages)]
+    unique_homes, composition = household_profile(persons, households, segment_people)
     households_count = unique_homes.PONDIH.sum()
     average = (
         (chosen['Ingreso medio'].fillna(0) * chosen.Personas).sum() / population
         if population > 0 else np.nan
     )
-    share = 100 * population / rows.Personas.sum() if rows.Personas.sum() > 0 else np.nan
+    share = 100 * population / income_segment.PONDIH.sum() if income_segment.PONDIH.sum() > 0 else np.nan
     cards = [
-        ('Personas del segmento', spanish(population)),
-        ('Hogares del segmento', spanish(households_count)),
-        ('Proporción seleccionada', spanish(share, 1) + ' %'),
-        ('IPCF medio del segmento', '$ ' + spanish(average) if pd.notna(average) else 'Sin datos'),
+        ('Personas del público objetivo', spanish(population)),
+        ('Hogares alcanzados', spanish(households_count)),
+        ('Dentro de los deciles elegidos', spanish(share, 1) + ' %'),
+        ('IPCF medio del público', '$ ' + spanish(average) if pd.notna(average) else 'Sin datos'),
     ]
     st.markdown(metric_cards(cards, ref['price_base']), unsafe_allow_html=True)
+    st.caption(
+        ', '.join(chosen_cities) + f' · personas de {age_min} a {age_max} años · '
+        'hogares con al menos una persona del público seleccionado.'
+    )
     if sexes:
         st.caption('Personas · ' + ', '.join(sexes) + '. Hogares con al menos una persona del sexo seleccionado.')
     if not deciles:
         st.info('Seleccioná uno o más deciles para delimitar el segmento.')
+    age_data = income_segment.copy()
+    age_data['Edad'] = pd.cut(
+        age_data.CH06, [-1, 17, 24, 35, 44, 59, 120],
+        labels=['0–17', '18–24', '25–35', '36–44', '45–59', '60 o más'],
+    ).astype('object').fillna('Sin información')
+    age_data['Rango'] = age_data.CH06.between(*ages).map({True: 'Dentro del rango', False: 'Fuera del rango'})
+    age_rows = age_data.groupby(['Edad', 'Rango'], sort=False, observed=True).PONDIH.sum().rename('Personas').reset_index()
+    age_order = ['0–17', '18–24', '25–35', '36–44', '45–59', '60 o más', 'Sin información']
+    age_rows['orden'] = age_rows.Edad.map({name: i for i, name in enumerate(age_order)})
+    age_rows = age_rows.sort_values('orden').drop(columns='orden')
+    labor = segment_people.assign(
+        Estado=segment_people.ESTADO.map({
+            1: 'Ocupados', 2: 'Desocupados', 3: 'Inactivos de 10 años o más',
+            4: 'Menores de 10 años',
+        }).fillna('Sin información')
+    ).groupby('Estado', sort=False, observed=True).PONDIH.sum().rename('Personas').reset_index()
+    age_panel, labor_panel = st.columns(2, gap='small')
+    with age_panel:
+        st.markdown('**Perfil por edad de los deciles seleccionados**')
+        st.plotly_chart(profile_chart(age_rows, 'Edad', 'Rango'), width='stretch', config={'displayModeBar': False})
+        st.caption('Naranja: edades incluidas en el público. Gris: resto del segmento de ingresos.')
+    with labor_panel:
+        st.markdown('**Situación laboral del público objetivo**')
+        st.plotly_chart(profile_chart(labor, 'Estado'), width='stretch', config={'displayModeBar': False})
+
+    st.markdown('**Hogares alcanzados**')
+    income_homes = unique_homes.loc[unique_homes.ITF.ge(0)]
+    family_income = m.mean(income_homes, 'ITF', 'PONDIH') / price_factor
+    st.metric('Ingreso total familiar medio', '$ ' + spanish(family_income) if pd.notna(family_income) else 'Sin datos')
+    st.caption(price_unit + ' · promedio entre hogares únicos con al menos una persona del público objetivo.')
+    st.dataframe(
+        composition.style.format({'Hogares': spanish, 'Porcentaje': lambda value: spanish(value, 1) + ' %'}),
+        hide_index=True, width='stretch', row_height=31,
+    )
+    st.caption('Se consideran todos los integrantes del hogar. Las categorías pueden superponerse.')
+    st.markdown('**Población del público por decil**')
     chart_rows = rows.copy()
     chart_rows['Selección'] = chart_rows.Decil.isin(deciles).map({True: 'Incluido', False: 'Fuera del segmento'})
     chart_rows['Decil'] = 'D' + chart_rows.Decil.astype(str)
@@ -178,11 +272,11 @@ def render(persons, households, ref, period, regions, cities, sexes):
     display = chosen.copy()
     display['Rango observado de IPCF'] = [interval(lo, hi) for lo, hi in zip(display.Desde, display.Hasta)]
     table = display[['Aglomerado', 'Decil', 'Rango observado de IPCF', 'Ingreso medio', 'Personas', 'Hogares', 'Porcentaje']]
-    table = table.rename(columns={'Ingreso medio': 'IPCF medio', 'Porcentaje': '% de personas del aglomerado'})
+    table = table.rename(columns={'Ingreso medio': 'IPCF medio', 'Porcentaje': '% del público del aglomerado'})
     styled = table.style.format({
         'IPCF medio': lambda value: '$ ' + spanish(value) if pd.notna(value) else 'Sin datos',
         'Personas': spanish, 'Hogares': spanish,
-        '% de personas del aglomerado': lambda value: spanish(value, 1) + ' %',
+        '% del público del aglomerado': lambda value: spanish(value, 1) + ' %',
     })
     st.dataframe(styled, hide_index=True, width='stretch', row_height=31)
     export = chosen.assign(
@@ -191,6 +285,8 @@ def render(persons, households, ref, period, regions, cities, sexes):
         Unidad=price_unit, Regla_hogares='Hogares con personas del decil; no sumar entre deciles',
         Hogares_unicos_segmento=households_count,
         Sexo=', '.join(sexes) if sexes else 'Total',
+        Edad_desde=age_min, Edad_hasta=age_max,
+        Ingreso_total_familiar_medio_segmento=family_income,
     )
     st.caption(
         'Rangos observados, con posibles límites compartidos entre deciles. '
@@ -212,7 +308,11 @@ def render(persons, households, ref, period, regions, cities, sexes):
             'Se muestran mínimos y máximos observados en la población de referencia de cada decil, '
             'antes de los filtros. Los deciles oficiales pueden compartir un ingreso en sus límites. '
             'La pertenencia se determina por el código oficial, no únicamente por un intervalo monetario. '
-            'El promedio de ingreso se pondera entre las personas seleccionadas.'
+            'El promedio de ingreso se pondera entre las personas seleccionadas. '
+            'La proporción del público tiene como denominador las personas de los deciles y sexo elegidos, '
+            'antes del filtro de edad. La composición del hogar usa todos sus miembros, aunque estén fuera del público. '
+            'La situación laboral usa PONDIH para describir el mismo segmento por ingresos. '
+            'No corresponde a tasas laborales generales calculadas con PONDERA.'
         )
         st.write(
             'Cada fila cuenta hogares con al menos una persona en ese decil. '

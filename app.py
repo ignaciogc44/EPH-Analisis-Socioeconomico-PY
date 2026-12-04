@@ -15,7 +15,7 @@ st.markdown('<style>'+Path(__file__).with_name('editorial.css').read_text(encodi
 PAGES=['Vivienda y servicios','Educación','Mercado de trabajo','Composición del mercado laboral','Empleo por sector de actividad','Ingresos y distribución','Evolución del ingreso laboral']
 @st.cache_data(show_spinner='Cargando bases oficiales de la EPH…')
 def data(source_version): return m.load_data()
-try: p,h,ref=data(((m.ROOT/'data/reference.json').stat().st_mtime_ns, tuple(m.PCOLS)))
+try: p,h,ref=data(((m.ROOT/'data/reference.json').stat().st_mtime_ns, tuple(m.PCOLS), tuple(m.HCOLS)))
 except Exception as e:
     st.error('No se pudieron cargar los datos. Verificá que estén disponibles las bases oficiales y sus referencias.');st.stop()
 
@@ -37,7 +37,7 @@ st.markdown(
 
 def reset_filters():
     for k in ['regions','cities','sexes']: st.session_state[k]=[]
-    for k in ['segment_cities','segment_deciles','segment_basis','segment_currency']:
+    for k in ['segment_cities','segment_deciles','segment_basis','segment_currency','segment_age_min','segment_age_max']:
         st.session_state.pop(k,None)
 
 def prune_cities():
