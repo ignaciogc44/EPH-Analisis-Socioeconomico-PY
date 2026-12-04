@@ -9,9 +9,20 @@ import metrics as m
 from formatting import display_table, export_table, spanish
 from ui import icon, metric_cards, CHART_ICONS
 import segmentation
+import actualizar_ipc
 
 st.set_page_config(page_title='EPH | Análisis socioeconómico',page_icon='📊',layout='wide')
 st.markdown('<style>'+Path(__file__).with_name('editorial.css').read_text(encoding='utf-8')+'</style>',unsafe_allow_html=True)
+@st.cache_data(ttl=86400, show_spinner='Actualizando precios con el IPC del INDEC…')
+def refresh_prices():
+    actualizar_ipc.update()
+    return True
+
+try:
+    refresh_prices()
+except Exception:
+    st.warning('No se pudo verificar el último IPC. Se muestra la última base de precios disponible.')
+
 PAGES=['Vivienda y servicios','Educación','Mercado de trabajo','Composición del mercado laboral','Empleo por sector de actividad','Ingresos y distribución','Evolución del ingreso laboral']
 @st.cache_data(show_spinner='Cargando bases oficiales de la EPH…')
 def data(source_version): return m.load_data()

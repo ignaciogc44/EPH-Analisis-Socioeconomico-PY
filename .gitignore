@@ -13,6 +13,7 @@
 !/exploracion_eph.py
 !/sync_sources.py
 !/segmentation.py
+!/actualizar_ipc.py
 
 !/.streamlit/
 /.streamlit/*

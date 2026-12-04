@@ -207,23 +207,23 @@
     "88": "Salud Humana y Servicios Sociales"
   },
   "deflators": {
-    "2024 - 1T": 0.3557155096053674,
-    "2024 - 2T": 0.48651101115047013,
-    "2024 - 3T": 0.5592822363012385,
-    "2024 - 4T": 0.6180412354992736,
-    "2025 - 1T": 0.6654914805382661,
-    "2025 - 2T": 0.7230543066817156,
-    "2025 - 3T": 0.7630600921509829,
-    "2025 - 4T": 0.8125687019895349,
-    "2026 - 1T": 0.8807695969531291,
-    "2026 - 2T": 0.9596472086997805
+    "2024 - 1T": 0.32902079674478063,
+    "2024 - 2T": 0.4500007342705452,
+    "2024 - 3T": 0.5173108341471641,
+    "2024 - 4T": 0.5716602572395433,
+    "2025 - 1T": 0.6155495929780512,
+    "2025 - 2T": 0.6687926099654479,
+    "2025 - 3T": 0.7057961564908775,
+    "2025 - 4T": 0.7515893867969677,
+    "2026 - 1T": 0.8146721374606184,
+    "2026 - 2T": 0.8876303694224478
   },
-  "ipc_mode": "IPC nacional oficial INDEC; promedio de tres meses con rezago de un mes / junio de 2026",
-  "price_base": "junio de 2026",
-  "ipc_reference_value": 11826.4103,
+  "ipc_mode": "IPC nacional oficial INDEC; promedio de tres meses con rezago de un mes / octubre de 2026",
+  "price_base": "octubre de 2026",
+  "ipc_reference_value": 12785.9321,
   "source_home": "https://www.indec.gob.ar/indec/web/Institucional-Indec-BasesDeDatos-1",
   "api_docs": "https://api.indec.gob.ar/docs",
   "ipc_source": "https://www.indec.gob.ar/ftp/cuadros/economia/sh_ipc_divisiones.xls",
-  "ipc_source_sha256": "f2d39fa932813261c50cec6bc7f6499d2e054e798e3a8379d16ed87fa7682560",
-  "price_base_month": "2026-06-01"
+  "ipc_source_sha256": "064cf8770767739f1608f8ef0292229e50a0f8578d143fd9956276418a3c8375",
+  "price_base_month": "2026-10-01"
 }
