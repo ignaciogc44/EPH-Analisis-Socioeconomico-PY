@@ -22,3 +22,8 @@
 !/data/
 /data/*
 !/data/reference.json
+
+!/preparar_render.py
+!/requirements-render.txt
+!/.python-version
+!/render.yaml
