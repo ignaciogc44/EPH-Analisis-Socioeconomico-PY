@@ -1,5 +1,7 @@
 # EPH · Análisis socioeconómico
 
+[Ver tablero online](https://eph-analisis-socioeconomico.onrender.com/) · Alojado en el plan gratuito de Render.
+
 Tablero interactivo en Python sobre vivienda, educación, mercado de trabajo e ingresos, construido con microdatos de la Encuesta Permanente de Hogares del INDEC.
 
 **EPH · 1T 2024 a 2T 2026 · 31 aglomerados urbanos**
