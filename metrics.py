@@ -17,8 +17,8 @@ HCOLS = KEYS + ['PONDERA','PONDIH','ITF','IPCF','DECCFR','AGLOMERADO','REGION','
 def read_microdata(path, cols):
     d = pd.read_csv(path, sep=';', encoding='latin1', usecols=lambda c:c in cols, low_memory=False)
     missing = set(cols)-set(d.columns)
-    # La EPH dejó de incluir CAT_INAC en las bases públicas de 2026.
-    if missing == {'CAT_INAC'} and not d.empty and d.ANO4.ge(2026).all():
+    # CAT_INAC no está disponible en algunas versiones de las bases públicas.
+    if missing == {'CAT_INAC'} and not d.empty:
         d['CAT_INAC'] = np.nan
         missing.clear()
     if missing:
