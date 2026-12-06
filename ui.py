@@ -21,6 +21,12 @@ def icon(name, css=''):
     return '<svg class="eph-icon '+html.escape(css,quote=True)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+PATHS.get(name,PATHS['chart'])+'</svg>'
 
 METRICS = {
+    'Personas del público objetivo': ('Personas del público objetivo','people','Estimación de personas que cumplen la selección'),
+    'Hogares alcanzados': ('Hogares alcanzados','house','Con al menos una persona del público'),
+    'Dentro de los deciles elegidos': ('Dentro de los deciles elegidos','chart','Proporción que cumple el filtro de edad'),
+    'Ingreso por persona': ('Ingreso por persona','wallet','Media del ingreso familiar por integrante'),
+    'Ingreso mensual del hogar': ('Ingreso mensual del hogar','wallet','Promedio entre hogares únicos'),
+
     'Actividad': ('Actividad','people','Sobre la población total'),
     'Empleo': ('Empleo','briefcase','Sobre la población total'),
     'Desocupación': ('Desocupación','search','Sobre la población activa'),

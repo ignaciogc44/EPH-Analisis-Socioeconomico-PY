@@ -94,7 +94,7 @@ def profile_chart(rows, category, color=None):
         rows, x='Personas', y=category, orientation='h',
         text=rows.Personas.map(spanish), color=color,
         color_discrete_map={'Dentro del rango': '#F34B18', 'Fuera del rango': '#BDC4CB'},
-        color_discrete_sequence=['#F34B18'], template='plotly_white',
+        color_discrete_sequence=['#252B33'], template='plotly_white',
         custom_data=['Personas'],
     )
     fig.update_traces(
@@ -102,12 +102,12 @@ def profile_chart(rows, category, color=None):
         hovertemplate='%{y}<br>Personas: %{customdata[0]:,.0f}<extra></extra>',
     )
     fig.update_layout(
-        height=285, font=dict(family='Arial', color='#181E26'), separators=',.',
+        height=260, font=dict(family='Arial', color='#181E26'), separators=',.',
         margin=dict(l=0, r=65, t=5, b=20), showlegend=False,
         xaxis_title=None, yaxis_title=None,
         yaxis=dict(autorange='reversed', categoryorder='array', categoryarray=list(rows[category])),
     )
-    fig.update_xaxes(rangemode='tozero')
+    fig.update_xaxes(rangemode='tozero', tickformat=',.0f', gridcolor='#EDF0F2')
     return fig
 
 
@@ -118,62 +118,63 @@ def render(persons, households, ref, period, regions, cities, sexes):
     if not options:
         st.info('No hay aglomerados disponibles con estos filtros.')
         return
-    first, second = st.columns([1.1, 1.5], gap='small')
-    with first:
-        basis = st.segmented_control(
-            'Deciles de ingreso', ['Cada aglomerado', '31 aglomerados'],
-            default='Cada aglomerado', required=True, key='segment_basis',
-            format_func=lambda value: 'Del aglomerado' if value == 'Cada aglomerado' else 'Nacionales',
-            help='Deciles oficiales de IPCF de personas del INDEC. Cada aglomerado conserva su clasificación.',
-        )
-        if basis == '31 aglomerados':
-            st.caption('Referencia del conjunto de los 31 aglomerados relevados por la EPH.')
-    with second:
-        if cities:
-            chosen_cities = list(cities)
-            st.caption('Aglomerados seleccionados · ' + ', '.join(chosen_cities))
-        else:
-            current = st.session_state.get('segment_cities')
-            if current is None:
-                st.session_state['segment_cities'] = ['Corrientes'] if 'Corrientes' in options else [options[0]]
+    with st.container(key='segment_controls'):
+        first, second = st.columns([1.1, 1.5], gap='small')
+        with first:
+            basis = st.segmented_control(
+                'Deciles de ingreso', ['Cada aglomerado', '31 aglomerados'],
+                default='Cada aglomerado', required=True, key='segment_basis',
+                format_func=lambda value: 'Del aglomerado' if value == 'Cada aglomerado' else 'Nacionales',
+                help='Deciles oficiales de IPCF de personas del INDEC. Cada aglomerado conserva su clasificación.',
+            )
+            if basis == '31 aglomerados':
+                st.caption('Referencia del conjunto de los 31 aglomerados relevados por la EPH.')
+        with second:
+            if cities:
+                chosen_cities = list(cities)
+                st.caption('Aglomerados seleccionados · ' + ', '.join(chosen_cities))
             else:
-                valid_cities = [city for city in current if city in options]
-                if valid_cities != current:
-                    st.session_state['segment_cities'] = valid_cities
-            chosen_cities = st.multiselect('Aglomerados', options, key='segment_cities')
-    controls, units = st.columns([1.6, 1], gap='small')
-    with controls:
-        deciles = st.pills(
-            'Deciles incluidos', list(range(1, 11)), selection_mode='multi',
-            default=list(range(1, 11)), format_func=lambda value: f'D{value}',
-            key='segment_deciles', width='stretch',
-        )
-    with units:
-        currency = st.segmented_control(
-            'Ingresos mensuales', ['Constantes', 'Nominales'],
-            default='Constantes', required=True, key='segment_currency',
-        )
-    filter_age = st.toggle('Filtrar por edad', value=False, key='segment_filter_age')
-    age_min, age_max = None, None
-    ages = None
-    if filter_age:
-        lower, upper = st.columns(2, gap='small')
-        with lower:
-            age_min = st.number_input('Edad desde', min_value=0, max_value=120, value=18, step=1, key='segment_age_min')
-        with upper:
-            age_max = st.number_input('Edad hasta', min_value=0, max_value=120, value=35, step=1, key='segment_age_max')
-        st.caption('Edad cumplida · extremos incluidos.')
-        if age_min > age_max:
-            st.info('La edad inicial debe ser menor o igual a la final.')
+                current = st.session_state.get('segment_cities')
+                if current is None:
+                    st.session_state['segment_cities'] = ['Corrientes'] if 'Corrientes' in options else [options[0]]
+                else:
+                    valid_cities = [city for city in current if city in options]
+                    if valid_cities != current:
+                        st.session_state['segment_cities'] = valid_cities
+                chosen_cities = st.multiselect('Aglomerados', options, key='segment_cities')
+        controls, units = st.columns([1.6, 1], gap='small')
+        with controls:
+            deciles = st.pills(
+                'Deciles incluidos', list(range(1, 11)), selection_mode='multi',
+                default=list(range(1, 11)), format_func=lambda value: f'D{value}',
+                key='segment_deciles', width='stretch',
+            )
+        with units:
+            currency = st.segmented_control(
+                'Ingresos mensuales', ['Constantes', 'Nominales'],
+                default='Constantes', required=True, key='segment_currency',
+            )
+        filter_age = st.toggle('Filtrar por edad', value=False, key='segment_filter_age')
+        age_min, age_max = None, None
+        ages = None
+        if filter_age:
+            lower, upper = st.columns(2, gap='small')
+            with lower:
+                age_min = st.number_input('Edad desde', min_value=0, max_value=120, value=18, step=1, key='segment_age_min')
+            with upper:
+                age_max = st.number_input('Edad hasta', min_value=0, max_value=120, value=35, step=1, key='segment_age_max')
+            st.caption('Edad cumplida · extremos incluidos.')
+            if age_min > age_max:
+                st.info('La edad inicial debe ser menor o igual a la final.')
+                return
+            ages = (age_min, age_max)
+        age_label = f'personas de {age_min} a {age_max} años' if filter_age else 'todas las edades'
+        price_factor = ref['deflators'].get(period) if currency == 'Constantes' else 1.0
+        if price_factor is None or price_factor <= 0:
+            st.info('No hay IPC de referencia para expresar este período en pesos constantes.')
             return
-        ages = (age_min, age_max)
-    age_label = f'personas de {age_min} a {age_max} años' if filter_age else 'todas las edades'
-    price_factor = ref['deflators'].get(period) if currency == 'Constantes' else 1.0
-    if price_factor is None or price_factor <= 0:
-        st.info('No hay IPC de referencia para expresar este período en pesos constantes.')
-        return
-    price_unit = 'Pesos de ' + ref['price_base'] if currency == 'Constantes' else 'Pesos nominales de ' + period
-    st.caption('Ingreso per cápita familiar mensual · ' + price_unit)
+        price_unit = 'Pesos de ' + ref['price_base'] if currency == 'Constantes' else 'Pesos nominales de ' + period
+        st.caption('Ingreso mensual por persona · ' + price_unit)
     if not chosen_cities:
         st.info('Seleccioná al menos un aglomerado.')
         return
@@ -202,12 +203,14 @@ def render(persons, households, ref, period, regions, cities, sexes):
         ('Personas del público objetivo', spanish(population)),
         ('Hogares alcanzados', spanish(households_count)),
         ('Dentro de los deciles elegidos', spanish(share, 1) + ' %'),
-        ('IPCF medio del público', '$ ' + spanish(average) if pd.notna(average) else 'Sin datos'),
+        ('Ingreso por persona', '$ ' + spanish(average) if pd.notna(average) else 'Sin datos'),
     ]
     st.markdown(metric_cards(cards, ref['price_base']), unsafe_allow_html=True)
     st.caption(
         ', '.join(chosen_cities) + f' · {age_label} · '
-        'hogares con al menos una persona del público seleccionado.'
+        + ('todos los deciles' if len(deciles) == 10 else 'deciles ' + ', '.join(map(str, deciles)))
+        + ' · ' + period[-2:] + ' ' + period[:4]
+
     )
     if sexes:
         st.caption('Personas · ' + ', '.join(sexes) + '. Hogares con al menos una persona del sexo seleccionado.')
@@ -233,22 +236,27 @@ def render(persons, households, ref, period, regions, cities, sexes):
     age_panel, labor_panel = st.columns(2, gap='small')
     with age_panel:
         st.markdown('**Perfil por edad de los deciles seleccionados**')
-        st.plotly_chart(profile_chart(age_rows, 'Edad', 'Rango'), width='stretch', config={'displayModeBar': False})
+        st.plotly_chart(profile_chart(age_rows, 'Edad', 'Rango' if filter_age else None), width='stretch', config={'displayModeBar': False})
         if filter_age:
             st.caption('Naranja: edades incluidas en el público. Gris: resto del segmento de ingresos.')
     with labor_panel:
         st.markdown('**Situación laboral del público objetivo**')
         st.plotly_chart(profile_chart(labor, 'Estado'), width='stretch', config={'displayModeBar': False})
 
-    st.markdown('**Hogares alcanzados**')
+    st.markdown('**Perfil de los hogares**')
     income_homes = unique_homes.loc[unique_homes.ITF.ge(0)]
     family_income = m.mean(income_homes, 'ITF', 'PONDIH') / price_factor
-    st.metric('Ingreso total familiar medio', '$ ' + spanish(family_income) if pd.notna(family_income) else 'Sin datos')
-    st.caption(price_unit + ' · promedio entre hogares únicos con al menos una persona del público objetivo.')
-    st.dataframe(
-        composition.style.format({'Hogares': spanish, 'Porcentaje': lambda value: spanish(value, 1) + ' %'}),
-        hide_index=True, width='stretch', row_height=31,
-    )
+    household_income, household_details = st.columns([1, 2], gap='small')
+    with household_income:
+        st.markdown(metric_cards([
+            ('Ingreso mensual del hogar', '$ ' + spanish(family_income) if pd.notna(family_income) else 'Sin datos')
+        ], ref['price_base']), unsafe_allow_html=True)
+        st.caption(price_unit + ' · ingreso total medio de los hogares alcanzados.')
+    with household_details:
+        st.dataframe(
+            composition.style.format({'Hogares': spanish, 'Porcentaje': lambda value: spanish(value, 1) + ' %'}),
+            hide_index=True, width='stretch', row_height=31,
+        )
     st.caption('Se consideran todos los integrantes del hogar. Las categorías pueden superponerse.')
     st.markdown('**Población del público por decil**')
     chart_rows = rows.copy()
@@ -258,14 +266,14 @@ def render(persons, households, ref, period, regions, cities, sexes):
     fig = px.bar(
         chart_rows, x='Decil', y='Personas', facet_col='Aglomerado', facet_col_wrap=2,
         text='Etiqueta' if len(chosen_cities) == 1 else None,
-        color='Selección', color_discrete_map={'Incluido': '#F34B18', 'Fuera del segmento': '#BDC4CB'},
+        color='Selección', color_discrete_map={'Incluido': '#252B33' if len(deciles) == 10 else '#F34B18', 'Fuera del segmento': '#BDC4CB'},
         category_orders={'Decil': [f'D{i}' for i in range(1, 11)]},
         custom_data=['Personas', 'Ingreso medio'],
         template='plotly_white',
     )
     fig.update_traces(
         textposition='outside', cliponaxis=False,
-        hovertemplate='%{x}<br>Personas: %{customdata[0]:,.0f}<br>IPCF medio: $ %{customdata[1]:,.0f}<extra></extra>',
+        hovertemplate='%{x}<br>Personas: %{customdata[0]:,.0f}<br>Ingreso por persona: $ %{customdata[1]:,.0f}<extra></extra>',
     )
     fig.update_layout(
         height=max(300, 260 * int(np.ceil(len(chosen_cities)/2))),
@@ -278,11 +286,11 @@ def render(persons, households, ref, period, regions, cities, sexes):
     fig.for_each_annotation(lambda a: a.update(text=a.text.split('=')[-1]))
     st.plotly_chart(fig, width='stretch', config={'displayModeBar': False})
     display = chosen.copy()
-    display['Rango observado de IPCF'] = [interval(lo, hi) for lo, hi in zip(display.Desde, display.Hasta)]
-    table = display[['Aglomerado', 'Decil', 'Rango observado de IPCF', 'Ingreso medio', 'Personas', 'Hogares', 'Porcentaje']]
-    table = table.rename(columns={'Ingreso medio': 'IPCF medio', 'Porcentaje': '% del público del aglomerado'})
+    display['Ingreso por persona · rango observado'] = [interval(lo, hi) for lo, hi in zip(display.Desde, display.Hasta)]
+    table = display[['Aglomerado', 'Decil', 'Ingreso por persona · rango observado', 'Ingreso medio', 'Personas', 'Hogares', 'Porcentaje']]
+    table = table.rename(columns={'Ingreso medio': 'Ingreso medio por persona', 'Porcentaje': '% del público del aglomerado'})
     styled = table.style.format({
-        'IPCF medio': lambda value: '$ ' + spanish(value) if pd.notna(value) else 'Sin datos',
+        'Ingreso medio por persona': lambda value: '$ ' + spanish(value) if pd.notna(value) else 'Sin datos',
         'Personas': spanish, 'Hogares': spanish,
         '% del público del aglomerado': lambda value: spanish(value, 1) + ' %',
     })

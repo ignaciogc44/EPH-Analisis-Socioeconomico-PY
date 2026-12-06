@@ -116,3 +116,15 @@ button:focus-visible{outline:2px solid var(--accent)!important;outline-offset:2p
 .st-key-segment_deciles button[aria-pressed="true"]{background:var(--ink)!important;color:white!important;border-color:var(--ink)!important}
 
 @media(max-width:760px){.st-key-segment_deciles [role="toolbar"]{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));width:100%}.st-key-segment_deciles button{width:100%;min-width:0}}
+
+/* Composición editorial compartida con la publicación de mora y fintech. */
+.stApp, .stApp input, .stApp button, .stApp [data-testid="stMarkdownContainer"]{font-family:Arial,Helvetica,sans-serif}
+.st-key-segment_controls{margin-top:10px;background:#fff;border:1px solid var(--rule);border-top:2px solid var(--ink);border-radius:7px;padding:12px 14px;gap:8px!important}
+.st-key-segment_controls [data-testid="stWidgetLabel"] p{font-size:12px;font-weight:600;color:#46515e}
+.st-key-segment_controls [data-testid="stNumberInput"] input{font-size:14px}
+.eph-metrics-1{grid-template-columns:minmax(0,1fr)}
+.eph-metrics-4 .eph-metric:first-child{border-top:2px solid var(--accent)}
+.eph-metrics-4 .eph-metric:first-child .eph-metric-value{color:#cf3d14}
+.eph-metric-icon{background:transparent;border-radius:0;width:20px;height:22px}
+.eph-metric-top{gap:6px}.eph-metric-context{font-size:10px}
+@media(max-width:760px){.st-key-segment_controls{padding:10px}.eph-metrics-4 .eph-metric-value{font-size:24px}}
