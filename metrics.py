@@ -57,6 +57,11 @@ def load_data():
     p = p.merge(h[KEYS+housing_cols],on=KEYS,how='left',validate='many_to_one',indicator=True)
     if p['_merge'].ne('both').any(): raise ValueError('Personas sin hogar asociado.')
     p = p.drop(columns='_merge')
+    # Reducir etiquetas repetidas sin modificar valores ni ponderadores.
+    for frame in (p, h):
+        for column in frame.select_dtypes(include=['object', 'str']).columns:
+            if frame[column].nunique(dropna=False) < len(frame) / 2:
+                frame[column] = frame[column].astype('category')
     return p,h,ref
 
 def select(d, period=None, regions=(), cities=(), sexes=()):

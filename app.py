@@ -2,6 +2,7 @@ from pathlib import Path
 import json
 import html
 import textwrap
+import logging
 import pandas as pd
 import charts as charts
 import streamlit as st
@@ -24,10 +25,11 @@ except Exception:
     st.warning('No se pudo verificar el último IPC. Se muestra la última base de precios disponible.')
 
 PAGES=['Vivienda y servicios','Educación','Mercado de trabajo','Composición del mercado laboral','Empleo por sector de actividad','Ingresos y distribución','Evolución del ingreso laboral']
-@st.cache_data(show_spinner='Cargando bases oficiales de la EPH…')
+@st.cache_resource(max_entries=1, show_spinner='Cargando bases oficiales de la EPH…')
 def data(source_version): return m.load_data()
 try: p,h,ref=data(((m.ROOT/'data/reference.json').stat().st_mtime_ns, tuple(m.PCOLS), tuple(m.HCOLS)))
 except Exception as e:
+    logging.getLogger(__name__).exception('No se pudieron cargar las bases EPH')
     st.error('No se pudieron cargar los datos. Verificá que estén disponibles las bases oficiales y sus referencias.');st.stop()
 
 SECTIONS = ['Panorama','Condiciones de vida','Trabajo','Ingresos']
